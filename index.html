@@ -85,6 +85,7 @@ main>.bar{background:var(--bg)}
 .sheet th{font-weight:600;background:#eef6f2}
 .sheet .t{font-size:16px;font-weight:800;text-align:center}
 .sheet .c{text-align:center}
+.sheet [data-ed]{cursor:pointer}.sheet [data-ed]:hover{background:#f3faf6}
 .list{display:grid;gap:8px}
 .it{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:12px 16px;background:var(--card);box-shadow:var(--sh)}
 .it .grow{flex:1}
@@ -328,9 +329,10 @@ function sheetHTML(I,g,inline,sv){
   const d=S.sheetRooms?.[r.no]||{},b=beds[i],st=r.beds[b]||{},e=d.beds?.[b];
   let s='';
   if(i===0)s+=td(esc(r.no),` rowspan="${beds.length}" class="c"`);
-  s+=td(b,' class="c"')+td(esc((nm?st.name:st.seat)||''),' class="c"');
-  if(hasP)s+=td(`<b>${esc(e?.g||'')}</b>`,' class="c"')+td(esc(remark(e,I,'p')))+td('');
-  if(hasU&&i===0)s+=td(`<b>${esc(d.pub?.g||'')}</b>`,` rowspan="${beds.length}" class="c"`)+td(`<b>${esc(remark(d.pub,I,'u'))}</b>`,` rowspan="${beds.length}" class="c"`);
+  const ep=inline||!hasP?'':` data-ed="${esc(r.no)}-${b}" title="點一下修改"`,eu=inline?'':` data-ed="${esc(r.no)}-pub" title="點一下修改"`;
+  s+=td(b,' class="c"'+ep)+td(esc((nm?st.name:st.seat)||''),' class="c"'+ep);
+  if(hasP)s+=td(`<b>${esc(e?.g||'')}</b>`,' class="c"'+ep)+td(esc(remark(e,I,'p')),ep)+td('');
+  if(hasU&&i===0)s+=td(`<b>${esc(d.pub?.g||'')}</b>`,` rowspan="${beds.length}" class="c"`+eu)+td(`<b>${esc(remark(d.pub,I,'u'))}</b>`,` rowspan="${beds.length}" class="c"`+eu);
   return s;
  };
  let rows='';
@@ -352,7 +354,7 @@ function vSheet(){
  return `<div class="row" style="margin-bottom:12px"><h2 style="flex:1;margin:0">${GNAME[S.grade]}寢室評分表</h2>
   <div class="seg" role="group" aria-label="輸出版本" style="background:var(--soft)"><button id="sv-name" aria-pressed="${(S.sv||'name')==='name'}" style="color:var(--ink)">姓名版</button><button id="sv-id" aria-pressed="${S.sv==='id'}" style="color:var(--ink)">學號版</button></div>
   <button class="btn em" id="copy">複製表格</button><button class="btn" id="dlx" hidden>下載 Excel</button><button class="btn ghost" id="dlh" hidden>列印（A3・姓名版）</button></div>
-  <p class="mut">「複製表格」可以直接貼到 Excel 或 Google 試算表。「學號版」不會出現姓名。列印檔固定是姓名版（沒有學號），會縮放成一張 A3，下載後用瀏覽器打開就會跳出列印。</p>
+  <p class="mut"><b>要修正成績或備註：直接點那位學員（或公共那一格），會跳到檢查畫面讓你改，改完自動存。</b>以前的檢查從「紀錄」打開後一樣可以改。「複製表格」可以直接貼到 Excel 或 Google 試算表。「學號版」不會出現姓名。列印檔固定是姓名版（沒有學號），會縮放成一張 A3，下載後用瀏覽器打開就會跳出列印。</p>
   <div class="scroll box" style="padding:8px">${sheetHTML(I,S.grade)}</div>`;
 }
 
@@ -373,7 +375,7 @@ function vRoster(){
 function vLog(){
  const L=S.log.filter(x=>x.grade===S.grade&&inspTerm(x)===S.term).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
  return `<h2>${GNAME[S.grade]}檢查紀錄</h2>
- ${L.length?`<div class="list">${L.map(x=>{const lab=itemLabel(x);return `<div class="it"><div class="grow"><b>${esc(x.date)} ${esc(x.time)}</b><div class="mut">個人：${esc(lab.p||'不評')}　公共：${esc(lab.u||'不評')}</div></div><button class="btn ghost" data-openi="${esc(x.id)}">打開</button><button class="btn warn" data-deli="${esc(x.id)}">刪除</button></div>`}).join('')}</div>`:'<div class="empty">還沒有紀錄</div>'}
+ ${L.length?`<div class="list">${L.map(x=>{const lab=itemLabel(x);return `<div class="it"><div class="grow"><b>${esc(x.date)} ${esc(x.time)}</b><div class="mut">個人：${esc(lab.p||'不評')}　公共：${esc(lab.u||'不評')}</div></div><button class="btn ghost" data-openi="${esc(x.id)}">打開／修改</button><button class="btn warn" data-deli="${esc(x.id)}">刪除</button></div>`}).join('')}</div>`:'<div class="empty">還沒有紀錄</div>'}
  <div class="box" style="margin-top:24px"><h3>備份與還原</h3><p class="mut" style="margin-top:0">${where()}換手機或清除瀏覽器前，先下載備份；到新裝置再還原。備份包含兩個年級的名單、檢查項目和所有檢查紀錄。</p>
  <div class="row"><button class="btn em" id="bk">下載備份</button><label class="btn ghost" style="display:inline-flex;align-items:center">還原備份<input type="file" id="rs" accept=".json,application/json" hidden></label></div></div>`;
 }
@@ -552,6 +554,7 @@ function bind(){
   S.log=S.log.filter(x=>x.id!==id);if(S.insp?.id===id){S.insp=null;S.rooms={};S.cur[ck()]=null;saveUi()}render()});
  ['name','id'].forEach(v=>$('sv-'+v)&&($('sv-'+v).onclick=()=>{S.sv=v;ls.set('nw:sv',v);render()}));
  if(S.tab==='items')bindItems(m);
+ m.querySelectorAll('[data-ed]').forEach(c=>c.onclick=()=>{const id=c.dataset.ed;S.tab='check';S.open=id;saveUi();render();const b=document.querySelector(`[data-open="${CSS.escape(id)}"]`);if(b)b.scrollIntoView({block:'start'})});
  $('promo')&&($('promo').onclick=startPromo);$('pno')&&($('pno').onclick=()=>{S.promo=null;render()});$('pgo')&&($('pgo').onclick=doPromo);
  m.querySelectorAll('[data-pk]').forEach(c=>c.onchange=()=>{S.promo.list[+c.dataset.pk].keep=c.checked});
  m.querySelectorAll('[data-gs]').forEach(b=>b.onclick=()=>{S.good[b.dataset.gs]=b.dataset.v;if(b.dataset.gs==='scope')S.goodData=null;render()});
